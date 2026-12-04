@@ -118,11 +118,17 @@ def load_conditional_model_from_checkpoint(ckpt_path: Path, cfg: Config, device:
 PITCH_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
 
-def plot_conditional_piano_roll(notes: list[dict], title: str = "Conditional Piano-Roll (Velocity-Colored)"):
-    """Create a radiant cyber-synthwave piano-roll visualization with neon glowing notes and zebra striping."""
+def plot_conditional_piano_roll(
+    notes: list[dict],
+    title: str = "Conditional Piano-Roll (Velocity-Colored)",
+    animations_enabled: bool = False,
+):
+    """Create a piano-roll visualization with notes colored by velocity."""
     fig, ax = plt.subplots(figsize=(10, 4.0), dpi=150)
-    fig.patch.set_facecolor("#070913")
-    ax.set_facecolor("#0a0e22")
+    bg_fig = "#070913" if animations_enabled else "#0e1117"
+    bg_ax = "#0a0e22" if animations_enabled else "#161b22"
+    fig.patch.set_facecolor(bg_fig)
+    ax.set_facecolor(bg_ax)
 
     if not notes:
         ax.text(0.5, 0.5, "No notes available", color="#64748b", ha="center", va="center")
@@ -133,94 +139,111 @@ def plot_conditional_piano_roll(notes: list[dict], title: str = "Conditional Pia
     max_p = min(127, max(pitches) + 4)
     max_time = max(n["start"] + n["duration"] for n in notes) + 0.5
 
-    # 1. Subtle piano key zebra striping (darker for black keys)
-    for p in range(int(min_p), int(max_p) + 1):
-        is_black = (p % 12) in [1, 3, 6, 8, 10]
-        row_bg = "#070b18" if is_black else "#0e1328"
-        ax.axhspan(p - 0.5, p + 0.5, facecolor=row_bg, alpha=0.7, zorder=0)
+    if animations_enabled:
+        # 1. Subtle piano key zebra striping (darker for black keys)
+        for p in range(int(min_p), int(max_p) + 1):
+            is_black = (p % 12) in [1, 3, 6, 8, 10]
+            row_bg = "#070b18" if is_black else "#0e1328"
+            ax.axhspan(p - 0.5, p + 0.5, facecolor=row_bg, alpha=0.7, zorder=0)
 
-    # 2. Ambient register zone shading
-    if min_p <= 58:
-        ax.axhspan(min_p - 0.5, min(58.5, max_p + 0.5), facecolor="#00ffb3", alpha=0.035, zorder=1)
-    if max_p >= 72:
-        ax.axhspan(max(71.5, min_p - 0.5), max_p + 0.5, facecolor="#ec4899", alpha=0.035, zorder=1)
+        # 2. Ambient register zone shading
+        if min_p <= 58:
+            ax.axhspan(min_p - 0.5, min(58.5, max_p + 0.5), facecolor="#00ffb3", alpha=0.035, zorder=1)
+        if max_p >= 72:
+            ax.axhspan(max(71.5, min_p - 0.5), max_p + 0.5, facecolor="#ec4899", alpha=0.035, zorder=1)
 
-    # 3. Dual-layer radiant neon notes (soft glow halo + bright core note)
     for n in notes:
         start = n["start"]
         dur = max(0.06, n["duration"])
         pitch = n["pitch"]
         vel = n.get("velocity", 80)
 
-        # Dynamic Cyber Synthwave Palette
-        if vel <= 65:
-            core_color = "#00f0ff"  # Electric Cyan (Soft)
-            glow_color = "#00f0ff"
-            edge_color = "#e0fcff"
-        elif vel <= 95:
-            core_color = "#b026ff"  # Radiant Cosmic Violet (Medium)
-            glow_color = "#d946ef"
-            edge_color = "#f5d0fe"
+        if animations_enabled:
+            if vel <= 65:
+                core_color, glow_color, edge_color = "#00f0ff", "#00f0ff", "#e0fcff"
+            elif vel <= 95:
+                core_color, glow_color, edge_color = "#b026ff", "#d946ef", "#f5d0fe"
+            else:
+                core_color, glow_color, edge_color = "#ff0077", "#ff0077", "#ffe4e6"
+
+            # Outer soft glow halo
+            ax.barh(
+                y=pitch,
+                width=dur + 0.08,
+                left=max(0, start - 0.04),
+                height=0.92,
+                color=glow_color,
+                alpha=0.32,
+                edgecolor="none",
+                zorder=3,
+            )
+            ax.barh(
+                y=pitch,
+                width=dur,
+                left=start,
+                height=0.75,
+                color=core_color,
+                edgecolor=edge_color,
+                linewidth=0.9,
+                alpha=0.95,
+                zorder=4,
+            )
         else:
-            core_color = "#ff0077"  # Hot Neon Rose (Strong)
-            glow_color = "#ff0077"
-            edge_color = "#ffe4e6"
+            norm_vel = min(max(vel / 127.0, 0.25), 1.0)
+            if vel <= 65:
+                core_color, edge_color = "#38bdf8", "#0284c7"
+            elif vel <= 95:
+                core_color, edge_color = "#fbbf24", "#d97706"
+            else:
+                core_color, edge_color = "#f87171", "#dc2626"
 
-        # Outer soft glow halo
-        ax.barh(
-            y=pitch,
-            width=dur + 0.08,
-            left=max(0, start - 0.04),
-            height=0.92,
-            color=glow_color,
-            alpha=0.32,
-            edgecolor="none",
-            zorder=3,
-        )
-        # Inner crisp vibrant core
-        ax.barh(
-            y=pitch,
-            width=dur,
-            left=start,
-            height=0.75,
-            color=core_color,
-            edgecolor=edge_color,
-            linewidth=0.9,
-            alpha=0.95,
-            zorder=4,
-        )
+            ax.barh(
+                y=pitch,
+                width=dur,
+                left=start,
+                height=0.75,
+                color=core_color,
+                edgecolor=edge_color,
+                alpha=norm_vel,
+                zorder=3,
+            )
 
-    # 4. Register boundaries with clean labels
-    ax.axhline(58, color="#00ffb3", linestyle="--", linewidth=1.2, alpha=0.75, label="Low / Mid Boundary (D4=58)", zorder=2)
-    ax.axhline(60, color="#64748b", linestyle=":", linewidth=1.1, alpha=0.6, label="Middle C (60)", zorder=2)
-    ax.axhline(72, color="#ec4899", linestyle="--", linewidth=1.2, alpha=0.75, label="Mid / High Boundary (C5=72)", zorder=2)
+    low_line_col = "#00ffb3" if animations_enabled else "#a855f7"
+    high_line_col = "#ec4899"
+    ax.axhline(58, color=low_line_col, linestyle="--", linewidth=1.2, alpha=0.65, label="Low / Mid Boundary (D4=58)", zorder=2)
+    ax.axhline(60, color="#8b949e" if not animations_enabled else "#64748b", linestyle=":", linewidth=1.1, alpha=0.55, label="Middle C (60)", zorder=2)
+    ax.axhline(72, color=high_line_col, linestyle="--", linewidth=1.2, alpha=0.65, label="Mid / High Boundary (C5=72)", zorder=2)
 
     ax.set_ylim(min_p - 0.5, max_p + 0.5)
     ax.set_xlim(0, max_time)
 
-    # 5. Smart Pitch Ticks with Musical Note Names (e.g. C4 (60), E4 (64))
     step = 4 if (max_p - min_p) > 20 else 2
     yticks = [p for p in range(int(min_p), int(max_p) + 1) if p % step == 0 or p == 60]
     ytick_labels = [f"{PITCH_NAMES[p%12]}{(p//12)-1} ({p})" for p in yticks]
     ax.set_yticks(yticks)
     ax.set_yticklabels(ytick_labels, fontsize=8, color="#94a3b8")
 
-    ax.set_title(title, color="#f8fafc", fontsize=11, fontweight="bold", pad=28)
-    ax.set_xlabel("Time (seconds)", color="#94a3b8", fontsize=9.5)
-    ax.set_ylabel("Musical Pitch (Key / MIDI)", color="#94a3b8", fontsize=9.5)
-    ax.tick_params(colors="#94a3b8")
+    ax.set_title(title, color="#f8fafc" if animations_enabled else "#c9d1d9", fontsize=11, fontweight="bold", pad=28)
+    ax.set_xlabel("Time (seconds)", color="#94a3b8" if animations_enabled else "#c9d1d9", fontsize=9.5)
+    ax.set_ylabel("Musical Pitch (Key / MIDI)", color="#94a3b8" if animations_enabled else "#c9d1d9", fontsize=9.5)
+    ax.tick_params(colors="#94a3b8" if animations_enabled else "#8b949e")
     for spine in ax.spines.values():
-        spine.set_color("#1e293b")
-    ax.grid(True, linestyle=":", alpha=0.22, color="#00f0ff", zorder=1)
+        spine.set_color("#1e293b" if animations_enabled else "#30363d")
+    ax.grid(
+        True,
+        linestyle=":" if animations_enabled else "--",
+        alpha=0.22 if animations_enabled else 0.2,
+        color="#00f0ff" if animations_enabled else "#8b949e",
+        zorder=1,
+    )
 
-    # Position legend above plot cleanly to prevent note occlusion
     ax.legend(
         loc="lower center",
         bbox_to_anchor=(0.5, 1.02),
         ncol=3,
         frameon=True,
-        facecolor="#070913",
-        edgecolor="#1e293b",
+        facecolor=bg_fig,
+        edgecolor="#1e293b" if animations_enabled else "#30363d",
         labelcolor="#cbd5e1",
         fontsize=7.8,
     )
@@ -229,11 +252,17 @@ def plot_conditional_piano_roll(notes: list[dict], title: str = "Conditional Pia
     return fig
 
 
-def plot_piano_roll(notes: list[dict], title: str = "Piano-Roll Visualization"):
-    """Create a radiant cyber-synthwave piano-roll bar plot with prompt vs continuation distinction."""
+def plot_piano_roll(
+    notes: list[dict],
+    title: str = "Piano-Roll Visualization",
+    animations_enabled: bool = False,
+):
+    """Create a piano-roll bar plot with prompt vs continuation distinction."""
     fig, ax = plt.subplots(figsize=(10, 4.0), dpi=150)
-    fig.patch.set_facecolor("#070913")
-    ax.set_facecolor("#0a0e22")
+    bg_fig = "#070913" if animations_enabled else "#0e1117"
+    bg_ax = "#0a0e22" if animations_enabled else "#161b22"
+    fig.patch.set_facecolor(bg_fig)
+    ax.set_facecolor(bg_ax)
 
     if not notes:
         ax.text(0.5, 0.5, "No notes available", color="#64748b", ha="center", va="center")
@@ -244,11 +273,11 @@ def plot_piano_roll(notes: list[dict], title: str = "Piano-Roll Visualization"):
     max_p = min(127, max(pitches) + 3)
     max_time = max(n["start"] + n["duration"] for n in notes) + 0.5
 
-    # Zebra striping
-    for p in range(int(min_p), int(max_p) + 1):
-        is_black = (p % 12) in [1, 3, 6, 8, 10]
-        row_bg = "#070b18" if is_black else "#0e1328"
-        ax.axhspan(p - 0.5, p + 0.5, facecolor=row_bg, alpha=0.7, zorder=0)
+    if animations_enabled:
+        for p in range(int(min_p), int(max_p) + 1):
+            is_black = (p % 12) in [1, 3, 6, 8, 10]
+            row_bg = "#070b18" if is_black else "#0e1328"
+            ax.axhspan(p - 0.5, p + 0.5, facecolor=row_bg, alpha=0.7, zorder=0)
 
     seed_labeled = False
     gen_labeled = False
@@ -259,73 +288,92 @@ def plot_piano_roll(notes: list[dict], title: str = "Piano-Roll Visualization"):
         pitch = n["pitch"]
         is_seed = n.get("is_seed", False)
 
-        if is_seed:
-            core_color = "#00ffb3"  # Neon Emerald for Real Seed Prompt Context
-            glow_color = "#00ffb3"
-            edge_color = "#d1fae5"
-            label = "Real Prompt Phrase" if not seed_labeled else None
-            seed_labeled = True
-        else:
-            core_color = "#00f0ff"  # Electric Cyan for LSTM continuation
-            glow_color = "#00f0ff"
-            edge_color = "#e0fcff"
-            label = "LSTM Continuation" if not gen_labeled else None
-            gen_labeled = True
+        if animations_enabled:
+            if is_seed:
+                core_color, glow_color, edge_color = "#00ffb3", "#00ffb3", "#d1fae5"
+                label = "Real Prompt Phrase" if not seed_labeled else None
+                seed_labeled = True
+            else:
+                core_color, glow_color, edge_color = "#00f0ff", "#00f0ff", "#e0fcff"
+                label = "LSTM Continuation" if not gen_labeled else None
+                gen_labeled = True
 
-        # Outer glow halo
-        ax.barh(
-            y=pitch,
-            width=dur + 0.08,
-            left=max(0, start - 0.04),
-            height=0.92,
-            color=glow_color,
-            alpha=0.32,
-            edgecolor="none",
-            zorder=3,
-        )
-        # Inner vibrant core note
-        ax.barh(
-            y=pitch,
-            width=dur,
-            left=start,
-            height=0.76,
-            color=core_color,
-            edgecolor=edge_color,
-            linewidth=0.9,
-            alpha=0.95,
-            label=label,
-            zorder=4,
-        )
+            ax.barh(
+                y=pitch,
+                width=dur + 0.08,
+                left=max(0, start - 0.04),
+                height=0.92,
+                color=glow_color,
+                alpha=0.32,
+                edgecolor="none",
+                zorder=3,
+            )
+            ax.barh(
+                y=pitch,
+                width=dur,
+                left=start,
+                height=0.76,
+                color=core_color,
+                edgecolor=edge_color,
+                linewidth=0.9,
+                alpha=0.95,
+                label=label,
+                zorder=4,
+            )
+        else:
+            if is_seed:
+                core_color, edge_color = "#f0883e", "#d97706"
+                label = "Real Prompt Phrase" if not seed_labeled else None
+                seed_labeled = True
+            else:
+                core_color, edge_color = "#58a6ff", "#1f6feb"
+                label = "LSTM Continuation" if not gen_labeled else None
+                gen_labeled = True
+
+            ax.barh(
+                y=pitch,
+                width=dur,
+                left=start,
+                height=0.8,
+                color=core_color,
+                edgecolor=edge_color,
+                alpha=0.88,
+                label=label,
+                zorder=3,
+            )
 
     ax.set_ylim(min_p - 0.5, max_p + 0.5)
     ax.set_xlim(0, max_time)
 
-    # Reference Middle C (60)
-    ax.axhline(60, color="#64748b", linestyle=":", linewidth=1.1, alpha=0.6, label="Middle C (60)", zorder=2)
+    ax.axhline(60, color="#64748b" if animations_enabled else "#8b949e", linestyle=":", linewidth=1.1, alpha=0.55, label="Middle C (60)", zorder=2)
 
-    # Pitch Ticks with Note Names
     step = 4 if (max_p - min_p) > 20 else 2
     yticks = [p for p in range(int(min_p), int(max_p) + 1) if p % step == 0 or p == 60]
     ytick_labels = [f"{PITCH_NAMES[p%12]}{(p//12)-1} ({p})" for p in yticks]
     ax.set_yticks(yticks)
     ax.set_yticklabels(ytick_labels, fontsize=8, color="#94a3b8")
 
-    ax.set_title(title, color="#f8fafc", fontsize=11, fontweight="bold", pad=28)
-    ax.set_xlabel("Time (seconds)", color="#94a3b8", fontsize=9.5)
-    ax.set_ylabel("Musical Pitch (Key / MIDI)", color="#94a3b8", fontsize=9.5)
-    ax.tick_params(colors="#94a3b8")
+    ax.set_title(title, color="#f8fafc" if animations_enabled else "#c9d1d9", fontsize=11, fontweight="bold", pad=28)
+    ax.set_xlabel("Time (seconds)", color="#94a3b8" if animations_enabled else "#c9d1d9", fontsize=9.5)
+    ax.set_ylabel("Musical Pitch (Key / MIDI)", color="#94a3b8" if animations_enabled else "#c9d1d9", fontsize=9.5)
+    ax.tick_params(colors="#94a3b8" if animations_enabled else "#8b949e")
     for spine in ax.spines.values():
-        spine.set_color("#1e293b")
-    ax.grid(True, linestyle=":", alpha=0.22, color="#00f0ff", zorder=1)
+        spine.set_color("#1e293b" if animations_enabled else "#30363d")
+    ax.grid(
+        True,
+        linestyle=":" if animations_enabled else "--",
+        alpha=0.22 if animations_enabled else 0.2,
+        color="#00f0ff" if animations_enabled else "#8b949e",
+        zorder=1,
+    )
 
-    # Legend above plot
     ax.legend(
         loc="lower center",
         bbox_to_anchor=(0.5, 1.02),
         ncol=3,
         frameon=True,
-        facecolor="#070913",
-        edgecolor="#1e293b",
+        facecolor=bg_fig,
+        edgecolor="#1e293b" if animations_enabled else "#30363d",
         labelcolor="#cbd5e1",
         fontsize=8,
     )
@@ -381,15 +429,34 @@ def extract_clip_from_midi(midi_path: Path, cfg: Config, notes_count: int = 80):
 def main():
     cfg = Config()
 
-    # Inject Cyber Synthwave theme & animated floating particles
-    st.markdown(CYBER_SYNTHWAVE_CSS, unsafe_allow_html=True)
-    st.markdown(PARTICLES_HTML, unsafe_allow_html=True)
-    st.markdown(HERO_BANNER_HTML, unsafe_allow_html=True)
-
-    # Sidebar: Model status and hardware info
+    # Sidebar: Visual Effects & Input Mode controls (must be evaluated before rendering theme)
     st.sidebar.header("⚙️ System & Model Status")
+    animations_enabled = st.sidebar.toggle(
+        "✨ Animations & Glow Effects",
+        value=False,
+        key="enable_animations",
+        help="Turn on/off all animations, glowing buttons, floating particles, neon colors, and equalizer effects.",
+    )
+
+    if animations_enabled:
+        st.markdown(CYBER_SYNTHWAVE_CSS, unsafe_allow_html=True)
+        st.markdown(PARTICLES_HTML, unsafe_allow_html=True)
+        st.markdown(HERO_BANNER_HTML, unsafe_allow_html=True)
+    else:
+        st.title("🎵 MelodyLoop: Music Generation Using an LSTM")
+        st.markdown(
+            """
+            **MelodyLoop** is an educational deep learning project demonstrating how a custom 
+            **Long Short-Term Memory (LSTM)** neural network learns temporal musical patterns 
+            from MAESTRO & MidiCaps piano performances and generates new sequential music.
+            """
+        )
+
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    st.sidebar.markdown(render_status_pill(f"Compute Device: {device.upper()}", "cyan"), unsafe_allow_html=True)
+    if animations_enabled:
+        st.sidebar.markdown(render_status_pill(f"Compute Device: {device.upper()}", "cyan"), unsafe_allow_html=True)
+    else:
+        st.sidebar.info(f"**Compute Device:** `{device.upper()}`")
     if device == "cuda":
         st.sidebar.caption(f"GPU: {torch.cuda.get_device_name(0)}")
 
@@ -427,7 +494,10 @@ def main():
         model, ckpt_data = load_model_from_checkpoint(ckpt_path, cfg, device)
         if model is not None:
             model_loaded = True
-            st.sidebar.markdown(render_status_pill(f"Active Checkpoint: {ckpt_path.name}", "success"), unsafe_allow_html=True)
+            if animations_enabled:
+                st.sidebar.markdown(render_status_pill(f"Active Checkpoint: {ckpt_path.name}", "success"), unsafe_allow_html=True)
+            else:
+                st.sidebar.success(f"✓ Checkpoint Active: `{ckpt_path.name}`")
             col_ep, col_loss = st.sidebar.columns(2)
             with col_ep:
                 st.metric("Trained Epoch", ckpt_data.get("epoch", "N/A"))
@@ -439,6 +509,16 @@ def main():
     else:
         st.sidebar.warning("⚠️ No trained checkpoint found.")
         st.sidebar.caption("Run `python train.py` in the terminal to train the model.")
+
+    st.sidebar.markdown("---")
+    st.sidebar.subheader("🎛️ Input Mode (v2.0)")
+    input_mode = st.sidebar.radio(
+        "Specification Method:",
+        options=["🎛️ Mode A — Manual Musical Controls", "💬 Mode B — Natural Language Prompt"],
+        index=0,
+        key="cond_input_mode",
+        help="Mode A lets you select specific mood, speed, register, and dynamic parameters directly. Mode B translates free text into verified musical attributes.",
+    )
 
     # Educational architecture expander
     with st.expander("📖 How the MelodyLoop Pipeline Works", expanded=False):
@@ -471,7 +551,10 @@ def main():
     # TAB 1: Conditional & Prompt Generator (v2.0)
     # -------------------------------------------------------------
     with tab_cond:
-        st.markdown('<h2 style="font-family: Orbitron, sans-serif; font-size: 1.55rem; color: #00f0ff; letter-spacing: 1px; margin-top: 10px;">🎛️ CONDITIONAL & PROMPT-BASED GENERATION</h2>', unsafe_allow_html=True)
+        if animations_enabled:
+            st.markdown('<h2 style="font-family: Orbitron, sans-serif; font-size: 1.55rem; color: #00f0ff; letter-spacing: 1px; margin-top: 10px;">🎛️ CONDITIONAL & PROMPT-BASED GENERATION</h2>', unsafe_allow_html=True)
+        else:
+            st.subheader("🎛️ Conditional & Prompt-Based Music Generation")
         st.markdown(
             """
             MelodyLoop 2.0 uses a **Condition-Aware LSTM** trained from scratch on the **MidiCaps** dataset.
@@ -515,7 +598,10 @@ def main():
                 ep = cond_ckpt_data.get("epoch", "N/A")
                 vl = cond_ckpt_data.get("val_loss", None)
                 vl_str = f" | Val Loss: {vl:.4f}" if vl else ""
-                st.markdown(render_status_pill(f"Condition-Aware LSTM Loaded: {cond_ckpt_path.name} (Epoch {ep}{vl_str})", "success"), unsafe_allow_html=True)
+                if animations_enabled:
+                    st.markdown(render_status_pill(f"Condition-Aware LSTM Loaded: {cond_ckpt_path.name} (Epoch {ep}{vl_str})", "success"), unsafe_allow_html=True)
+                else:
+                    st.success(f"✓ Condition-Aware LSTM Loaded: `{cond_ckpt_path.name}` (Epoch {ep}{vl_str})")
         else:
             with st.expander("⚠️ Conditional Model Checkpoint Not Found (Deployment Helper)", expanded=True):
                 st.info(
@@ -550,13 +636,6 @@ def main():
                             except Exception as dl_err:
                                 st.error(f"Download failed: {dl_err}")
                 st.caption("💡 Local development: run `python train_conditional.py` to train from scratch.")
-
-        input_mode = st.radio(
-            "Specification Method:",
-            options=["💬 Mode B — Natural Language Prompt", "🎛️ Mode A — Manual Musical Controls"],
-            horizontal=True,
-            help="Mode B translates free text into verified musical attributes. Mode A lets you select specific mood, speed, register, and dynamic parameters directly.",
-        )
 
         # State storage for prompt parsing
         parsed = None
@@ -625,16 +704,23 @@ def main():
         else:
             playback_bpm = 115
 
-        st.markdown(
-            render_target_conditions_card(
-                mood=final_m,
-                tempo=final_t,
-                bpm=playback_bpm,
-                register=final_r,
-                dynamics=final_d,
-            ),
-            unsafe_allow_html=True,
-        )
+        if animations_enabled:
+            st.markdown(
+                render_target_conditions_card(
+                    mood=final_m,
+                    tempo=final_t,
+                    bpm=playback_bpm,
+                    register=final_r,
+                    dynamics=final_d,
+                ),
+                unsafe_allow_html=True,
+            )
+        else:
+            st.caption(
+                f"🎯 **Active Target Conditions for Model:** Mood: `{final_m.upper()}` | "
+                f"Tempo: `{final_t.upper()}` ({playback_bpm} BPM) | "
+                f"Register: `{final_r.upper()}` | Dynamics: `{final_d.upper()}`"
+            )
 
         # Hyperparameters
         gc1, gc2, gc3, gc4 = st.columns(4)
@@ -709,16 +795,26 @@ def main():
             cmeta = st.session_state.cond_meta
 
             st.markdown("---")
-            st.markdown(render_piano_roll_header("Generated Conditional Piece", f"MOOD: {cmeta['conditions']['mood'].upper()} &bull; REGISTER: {cmeta['conditions']['register'].upper()}"), unsafe_allow_html=True)
+            if animations_enabled:
+                st.markdown(render_piano_roll_header("Generated Conditional Piece", f"MOOD: {cmeta['conditions']['mood'].upper()} &bull; REGISTER: {cmeta['conditions']['register'].upper()}"), unsafe_allow_html=True)
+            else:
+                st.subheader("🎹 Generated Conditional Piece")
 
             # Piano Roll Plot
-            fig_cond = plot_conditional_piano_roll(cnotes, title=f"MelodyLoop 2.0 — {cmeta['conditions']['mood'].title()} | {cmeta['conditions']['register'].title()} Register | {cmeta['conditions']['dynamics'].title()} Dynamics")
+            fig_cond = plot_conditional_piano_roll(
+                cnotes,
+                title=f"MelodyLoop 2.0 — {cmeta['conditions']['mood'].title()} | {cmeta['conditions']['register'].title()} Register | {cmeta['conditions']['dynamics'].title()} Dynamics",
+                animations_enabled=animations_enabled,
+            )
             st.pyplot(fig_cond)
 
             # Audio Player & Downloads
             ac1, ac2, ac3 = st.columns([2, 1, 1])
             with ac1:
-                st.markdown(render_audio_player_header("Audio Playback", "VELOCITY-AWARE SYNTHESIS • 44.1 kHz"), unsafe_allow_html=True)
+                if animations_enabled:
+                    st.markdown(render_audio_player_header("Audio Playback", "VELOCITY-AWARE SYNTHESIS • 44.1 kHz"), unsafe_allow_html=True)
+                else:
+                    st.write("**🔊 Audio Playback (Velocity-Synthesized Preview):**")
                 st.audio(st.session_state.cond_wav_bytes, format="audio/wav")
             with ac2:
                 st.write("")
@@ -769,7 +865,10 @@ def main():
     # TAB 2: MAESTRO Baseline Generator
     # -------------------------------------------------------------
     with tab_gen:
-        st.markdown('<h2 style="font-family: Orbitron, sans-serif; font-size: 1.55rem; color: #b026ff; letter-spacing: 1px; margin-top: 10px;">🎼 MAESTRO BASELINE MELODY GENERATOR</h2>', unsafe_allow_html=True)
+        if animations_enabled:
+            st.markdown('<h2 style="font-family: Orbitron, sans-serif; font-size: 1.55rem; color: #b026ff; letter-spacing: 1px; margin-top: 10px;">🎼 MAESTRO BASELINE MELODY GENERATOR</h2>', unsafe_allow_html=True)
+        else:
+            st.subheader("🎼 MAESTRO Baseline Melody Generator")
 
         mode = st.radio(
             "Generation Mode:",
@@ -891,7 +990,11 @@ def main():
             m3.metric("Pitch Range", f"{min(pitches)} - {max(pitches)}")
             m4.metric("Avg Pitch Step", f"{avg_jump:.1f} semitones")
 
-            st.markdown(render_audio_player_header("Harmonic Piano Synthesis", "AUTOREGRESSIVE LSTM • 44.1 kHz"), unsafe_allow_html=True)
+            if animations_enabled:
+                st.markdown(render_audio_player_header("Harmonic Piano Synthesis", "AUTOREGRESSIVE LSTM • 44.1 kHz"), unsafe_allow_html=True)
+            else:
+                st.subheader("🔊 Audio Preview")
+                st.caption("Rendered using lightweight local harmonic synthesis.")
             if st.session_state.wav_bytes:
                 st.audio(st.session_state.wav_bytes, format="audio/wav")
 
@@ -913,15 +1016,21 @@ def main():
                     key="dl_wav_gen",
                 )
 
-            st.markdown(render_piano_roll_header("Piano-Roll Visualization", "AUTOREGRESSIVE CONTINUATION &bull; NOTE EVENTS"), unsafe_allow_html=True)
-            fig = plot_piano_roll(notes, title="LSTM Generated Melody")
+            if animations_enabled:
+                st.markdown(render_piano_roll_header("Piano-Roll Visualization", "AUTOREGRESSIVE CONTINUATION &bull; NOTE EVENTS"), unsafe_allow_html=True)
+            else:
+                st.subheader("🎹 Piano-Roll Visualization")
+            fig = plot_piano_roll(notes, title="LSTM Generated Melody", animations_enabled=animations_enabled)
             st.pyplot(fig)
 
     # -------------------------------------------------------------
     # TAB 2: Compare Human Dataset vs LSTM Generator
     # -------------------------------------------------------------
     with tab_compare:
-        st.markdown('<h2 style="font-family: Orbitron, sans-serif; font-size: 1.55rem; color: #ec4899; letter-spacing: 1px; margin-top: 10px;">🎹 HUMAN VS LSTM COMPARISON</h2>', unsafe_allow_html=True)
+        if animations_enabled:
+            st.markdown('<h2 style="font-family: Orbitron, sans-serif; font-size: 1.55rem; color: #ec4899; letter-spacing: 1px; margin-top: 10px;">🎹 HUMAN VS LSTM COMPARISON</h2>', unsafe_allow_html=True)
+        else:
+            st.subheader("🎹 Compare Real Dataset Music vs LSTM Generated Music")
         st.markdown(
             """
             Compare human piano performances from the **MAESTRO dataset** directly against the 
@@ -994,7 +1103,10 @@ def main():
                 m1.metric("Human Notes", len(ds["notes"]))
                 m2.metric("Duration", f"{dur_h:.1f} s")
 
-                st.markdown(render_audio_player_header("MAESTRO Performance Clip", "HUMAN PIANIST • STEREO"), unsafe_allow_html=True)
+                if animations_enabled:
+                    st.markdown(render_audio_player_header("MAESTRO Performance Clip", "HUMAN PIANIST • STEREO"), unsafe_allow_html=True)
+                else:
+                    st.write("**🔊 Audio Playback (Human Performance Clip):**")
                 st.audio(ds["wav_bytes"], format="audio/wav")
 
                 st.download_button(
@@ -1005,7 +1117,7 @@ def main():
                     key="dl_human_wav",
                 )
 
-                fig_h = plot_piano_roll(ds["notes"], title=f"Real Performance: {ds['composer']} - {ds['title'][:25]}")
+                fig_h = plot_piano_roll(ds["notes"], title=f"Real Performance: {ds['composer']} - {ds['title'][:25]}", animations_enabled=animations_enabled)
                 st.pyplot(fig_h)
             else:
                 st.info("Click **'🎲 Pick Random Real Performance'** above to load a real performance clip from MAESTRO.")
@@ -1023,7 +1135,10 @@ def main():
                 m1.metric("LSTM Notes", len(notes_gen))
                 m2.metric("Duration", f"{dur_l:.1f} s")
 
-                st.markdown(render_audio_player_header("LSTM Model Output", "AUTOREGRESSIVE CONTINUATION"), unsafe_allow_html=True)
+                if animations_enabled:
+                    st.markdown(render_audio_player_header("LSTM Model Output", "AUTOREGRESSIVE CONTINUATION"), unsafe_allow_html=True)
+                else:
+                    st.write("**🔊 Audio Playback (LSTM Model Output):**")
                 st.audio(st.session_state.wav_bytes, format="audio/wav")
 
                 st.download_button(
@@ -1034,7 +1149,7 @@ def main():
                     key="dl_lstm_wav",
                 )
 
-                fig_l = plot_piano_roll(notes_gen, title="LSTM Generated Melody")
+                fig_l = plot_piano_roll(notes_gen, title="LSTM Generated Melody", animations_enabled=animations_enabled)
                 st.pyplot(fig_l)
             else:
                 st.info("Generate a melody in Tab 1 first to display it here side-by-side.")
