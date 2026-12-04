@@ -18,6 +18,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 import torch
 
 from config import Config
@@ -428,6 +429,36 @@ def extract_clip_from_midi(midi_path: Path, cfg: Config, notes_count: int = 80):
 
 def main():
     cfg = Config()
+
+    # Ensure sidebar always starts collapsed on fresh page load/refresh (even if browser localStorage had it open)
+    if not st.session_state.get("sidebar_initialized", False):
+        st.session_state.sidebar_initialized = True
+        components.html(
+            """
+            <script>
+            (function() {
+                function collapseSidebarOnce() {
+                    const doc = window.parent.document;
+                    const sidebar = doc.querySelector('section[data-testid="stSidebar"]');
+                    if (sidebar && sidebar.getAttribute("aria-expanded") === "true") {
+                        const btn = doc.querySelector(
+                            'button[data-testid="stSidebarCollapseButton"], ' +
+                            'div[data-testid="stSidebarHeader"] button, ' +
+                            'section[data-testid="stSidebar"] button[kind="headerNoPadding"]'
+                        );
+                        if (btn) {
+                            btn.click();
+                        }
+                    }
+                }
+                collapseSidebarOnce();
+                setTimeout(collapseSidebarOnce, 120);
+            })();
+            </script>
+            """,
+            height=0,
+            width=0,
+        )
 
     # Sidebar: Visual Effects & Input Mode controls (must be evaluated before rendering theme)
     st.sidebar.header("⚙️ System & Model Status")
