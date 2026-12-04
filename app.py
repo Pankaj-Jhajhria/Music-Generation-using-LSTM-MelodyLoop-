@@ -551,6 +551,35 @@ def main():
         help="Mode A lets you select specific mood, speed, register, and dynamic parameters directly. Mode B translates free text into verified musical attributes.",
     )
 
+    st.sidebar.markdown("---")
+    st.sidebar.subheader("🎚️ Generation Parameters (v2.0)")
+    cond_length = st.sidebar.slider(
+        "Notes to Generate",
+        min_value=20,
+        max_value=150,
+        value=80,
+        step=10,
+        key="cond_len",
+    )
+    cond_temp = st.sidebar.slider(
+        "Sampling Temperature",
+        min_value=0.1,
+        max_value=1.4,
+        value=0.75,
+        step=0.05,
+        key="cond_temp",
+        help="0.75 balances structured phrasing and musical variety.",
+    )
+    cond_topk = st.sidebar.slider(
+        "Top-K Sampling (0 = off)",
+        min_value=0,
+        max_value=20,
+        value=6,
+        step=1,
+        key="cond_topk",
+        help="6 filters discordant tail notes for cleaner harmonic output.",
+    )
+
     # Educational architecture expander
     with st.expander("📖 How the MelodyLoop Pipeline Works", expanded=False):
         st.markdown(
@@ -753,15 +782,9 @@ def main():
                 f"Register: `{final_r.upper()}` | Dynamics: `{final_d.upper()}`"
             )
 
-        # Hyperparameters
-        gc1, gc2, gc3, gc4 = st.columns(4)
-        with gc1:
-            cond_length = st.slider("Notes to Generate", min_value=20, max_value=150, value=70, step=10, key="cond_len")
-        with gc2:
-            cond_temp = st.slider("Sampling Temperature", min_value=0.1, max_value=1.4, value=0.80, step=0.05, key="cond_temp")
-        with gc3:
-            cond_topk = st.slider("Top-K Sampling (0 = off)", min_value=0, max_value=20, value=0, step=1, key="cond_topk")
-        with gc4:
+        # Random Seed control on main page (generation sliders are in the sidebar)
+        seed_col, _ = st.columns([1, 3])
+        with seed_col:
             cond_seed = st.number_input("Random Seed", min_value=0, max_value=99999, value=42, step=1, key="cond_seed")
 
         # Session state for conditional generation
